@@ -19,7 +19,6 @@ const getUsers = async (req, res) => {
     } catch (error) { res.status(500).json({ message: "Server Error", error: error.message }); }
 };
 
-
 // --- មុខងារសម្រាប់ Province ---
 const getProvinces = async (req, res) => {
     try {
@@ -39,12 +38,12 @@ const getProvinceById = async (req, res) => {
     } catch (error) { res.status(500).json({ success: false, message: "Server Error", error: error.message }); }
 };
 
-
 // --- មុខងារសម្រាប់ People ---
+// កែមុខងារ getPeople (បន្ថែម people.province_id)
 const getPeople = async (req, res) => {
     try {
         const query = `
-            SELECT people.id, people.surname, people.givenname, people.dob, people.gender, province.provincename_kh
+            SELECT people.id, people.surname, people.givenname, people.dob, people.gender, people.province_id, province.provincename_kh
             FROM people LEFT JOIN province ON people.province_id = province.id ORDER BY people.id DESC
         `; 
         const [rows] = await db.query(query);
@@ -65,7 +64,6 @@ const getPersonById = async (req, res) => {
     } catch (error) { res.status(500).json({ success: false, message: "Server Error", error: error.message }); }
 };
 
-// មុខងារនេះត្រូវបានកែសម្រួលដើម្បីការពារ Error 500
 const createPerson = async (req, res) => {
     try {
         const { surname, givenname, dob, gender, province_id } = req.body;
@@ -84,18 +82,46 @@ const createPerson = async (req, res) => {
     }
 };
 
+// កែមុខងារ searchPeople (បន្ថែម people.province_id)
 const searchPeople = async (req, res) => {
     try {
         const keyword = req.query.q || ''; 
         const searchPattern = `%${keyword}%`;
         const query = `
-            SELECT people.id, people.surname, people.givenname, people.dob, people.gender, province.provincename_kh
+            SELECT people.id, people.surname, people.givenname, people.dob, people.gender, people.province_id, province.provincename_kh
             FROM people LEFT JOIN province ON people.province_id = province.id
             WHERE people.surname LIKE ? OR people.givenname LIKE ? ORDER BY people.id DESC
         `; 
         const [rows] = await db.query(query, [searchPattern, searchPattern]);
         res.status(200).json({ success: true, total: rows.length, data: rows });
     } catch (error) { res.status(500).json({ success: false, message: "Server Error", error: error.message }); }
+};
+
+// --- មុខងារ Update (Edit) ---
+const updatePerson = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { surname, givenname, dob, gender, province_id } = req.body;
+        const query = "UPDATE people SET surname=?, givenname=?, dob=?, gender=?, province_id=? WHERE id=?";
+        await db.query(query, [surname, givenname, dob, gender, province_id, id]);
+        res.status(200).json({ success: true, message: "Updated successfully" });
+    } catch (error) {
+        console.error("Update Error:", error);
+        res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    }
+};
+
+// --- មុខងារ Delete ---
+const deletePerson = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const query = "DELETE FROM people WHERE id=?";
+        await db.query(query, [id]);
+        res.status(200).json({ success: true, message: "Deleted successfully" });
+    } catch (error) {
+        console.error("Delete Error:", error);
+        res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    }
 };
 
 // ត្រូវប្រាកដថាមុខងារទាំងអស់នេះត្រូវបាន Export ចេញ
@@ -107,5 +133,7 @@ module.exports = {
     getPeople, 
     getPersonById, 
     createPerson, 
-    searchPeople 
+    searchPeople,
+    updatePerson, 
+    deletePerson  
 };
